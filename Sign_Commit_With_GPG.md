@@ -1,86 +1,91 @@
-# Setting Up GPG for Signing Git Commits on Ubuntu Machines
+# Setting Up GPG to Sign Git Commits on Ubuntu
 
-This guide will walk you through the process of generating a GPG key and configuring Git to use it for signing your commits. Signing your commits provides a way to verify that the commits you push to repositories are truly from you.
+This guide shows how to create a GPG key, configure Git to sign commits with it, and add the public key to GitHub. A signature lets GitHub verify that a commit was signed by a key associated with your account.
 
 ## Prerequisites
 
-Ensure that you have GPG installed on your system. Here are the installation steps for Ubuntu operating system:
+Install GnuPG:
 
-### Installing GPG
-
-- **UbuntuOS**:
 ```bash
-  sudo apt-get install gnupg
+sudo apt-get update
+sudo apt-get install gnupg
 ```
 
-### Step 1: Generate a New GPG Key
+Before generating a key for GitHub, verify the email address you plan to use with your GitHub account. The email in the commit's **committer identity** must match an email address in your GPG key that is verified on GitHub. You can use your GitHub-provided `noreply` address if you want to keep your email private.
 
-To generate a new GPG key, open your terminal and run:
+## 1. Generate a GPG key
+
+Run:
+
 ```bash
 gpg --full-generate-key
 ```
-- You will be prompted to provide some information:
 
-    - **Select Key Type**: Choose RSA (sign only).
-    - **Key Size**: Choose 4096 bits for stronger security.
-    - **Key Expiration**: Choose a key expiration date. You can set it to never expire or choose an expiration date based on your preference.
-    - **User ID**: Enter your name and email address (use the email associated with your GitHub account).
-    - **Passphrase**: Choose a strong passphrase to protect your key.
+Follow the prompts. Choose a key type that supports signing (RSA is a widely compatible choice; GitHub also supports other OpenPGP algorithms), set an expiration period that suits your needs, and use the verified GitHub email address in the user ID. Protect the private key with a strong passphrase.
 
-After completing these steps, GPG will generate your key.
+## 2. Find the key ID
 
-### Step 2: List Your GPG Keys
+List your secret keys:
 
-To list your GPG keys and find your newly created key's ID, use:
 ```bash
-gpg --list-secret-keys --keyid-format LONG
+gpg --list-secret-keys --keyid-format=long
 ```
 
-The output will look like this:
-```bash
-/home/user/.gnupg/secring.gpg
-------------------------------
-sec   4096R/1234ABCD 2024-08-10 [expires: 2026-08-10]
-uid                          Your Name <your.email@example.com>
-ssb   4096R/5678EFGH 2024-08-10
+The output will look similar to:
+
+```text
+sec   rsa4096/3AA5C34371567BD2 2024-08-10 [SC]
+uid                 Your Name <your.email@example.com>
+ssb   rsa4096/4BB6D45482678BE3 2024-08-10 [S]
 ```
 
-- The key ID is the part after **4096R/** and before the date, in this example, **1234ABCD**.
+Use the long ID after the slash on the `sec` line (here, `3AA5C34371567BD2`). If you use a separate signing subkey, use that subkey's long ID instead. Keep your private key secret; only export and upload the public key in step 4.
 
-### Step 3: Configure Git to Use Your GPG Key
+## 3. Configure Git
 
-Now that you have your GPG key ID, you need to configure Git to use it for signing commits.
+Tell Git which key to use, replacing the example ID with yours:
 
-## 3.1 Set the GPG Key for Git
-
-Run the following command to set your GPG key in Git:
 ```bash
-git config --global user.signingkey 1234ABCD
+git config --global user.signingkey 3AA5C34371567BD2
 ```
-Replace 1234ABCD with your actual GPG key ID.
 
-## 3.2 Enable Automatic Commit Signing
+To sign every commit by default:
 
-To ensure that all your commits are signed by default, enable commit signing globally:
 ```bash
 git config --global commit.gpgSign true
 ```
 
-### Step 4: Export and Add Your GPG Key to GitHub
+Check that your Git committer email matches an email address on your GPG key and is verified on GitHub:
 
-For GitHub to recognize your signed commits, you need to add your public GPG key to your GitHub account.
-## 4.1 Export Your Public GPG Key
-
-Export your public key using the following command:
 ```bash
-gpg --armor --export 1234ABCD > gpg-key.asc
+git config --global user.email
+gpg --list-keys --keyid-format=long
 ```
-This will create a file named gpg-key.asc containing your public key.
-## 4.2 Add the GPG Key to GitHub
 
-   - Open the gpg-key.asc file in a text editor and copy the entire contents.
-   - Go to GitHub GPG Keys Settings.
-   - Click New GPG key.
-   - Paste your public key into the text box and click Add GPG key.
+If needed, set the email Git uses for commits:
 
-That should effectively help you sign your commits on GitHub
+```bash
+git config --global user.email "your.email@example.com"
+```
+
+## 4. Add the public key to GitHub
+
+Print the public key in ASCII-armored format:
+
+```bash
+gpg --armor --export 3AA5C34371567BD2
+```
+
+Copy the complete output, including the `BEGIN PGP PUBLIC KEY BLOCK` and `END PGP PUBLIC KEY BLOCK` lines. In GitHub, open **Settings → SSH and GPG keys → New GPG key**, paste the public key, give it a title, and add it. Never upload or share your private key.
+
+## 5. Check a signed commit
+
+Create a commit as usual; Git will sign it if automatic signing is enabled. To inspect the most recent commit's signature locally, run:
+
+```bash
+git log -1 --show-signature
+```
+
+After pushing, GitHub should show **Verified** on the commit when its signing key and committer email meet GitHub's verification requirements.
+
+For current details, see GitHub's documentation on [generating a GPG key](https://docs.github.com/en/authentication/managing-commit-signature-verification/generating-a-new-gpg-key), [telling Git about your signing key](https://docs.github.com/en/authentication/managing-commit-signature-verification/telling-git-about-your-signing-key), and [adding a GPG key to your account](https://docs.github.com/en/authentication/managing-commit-signature-verification/adding-a-gpg-key-to-your-github-account).
